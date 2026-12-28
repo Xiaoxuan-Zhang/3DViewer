@@ -39,13 +39,15 @@ export default function controls(renderer) {
     const r = canvas.getBoundingClientRect();
     // Keep pointer input relative across resizes, independent of the 3D orbit.
     if (!renderer.scene?.skybox) {
-      renderer.pointerUV = [
-        clamp((e.clientX - r.left) / r.width, 0, 1),
-        clamp((r.bottom - e.clientY) / r.height, 0, 1),
-      ];
+      const camera = renderer.scene?.dragCamera;
+      if (camera && !pointers.has(e.pointerId)) return;
+      const uv = camera || renderer.pointerUV;
+      uv[0] = clamp((e.clientX - r.left) / r.width, 0, 1);
+      uv[1] = clamp((r.bottom - e.clientY) / r.height, 0, 1);
+      return;
     }
     const prev = pointers.get(e.pointerId);
-    if (!prev || !renderer.scene?.skybox) return;
+    if (!prev) return;
     if (pointers.size === 2) {
       const before = span();
       pointers.set(e.pointerId, e);

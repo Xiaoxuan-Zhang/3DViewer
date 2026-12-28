@@ -176,11 +176,13 @@ export default function UI(data, renderer, refresh) {
       ...Object.keys(data.shaders[mode]).map((name) => new Option(name, name))
     );
     shader.value = data.currentShader[mode];
-    byId("assets").hidden = byId("home").hidden = !is3D;
+    const dragCamera = selected().dragCamera;
+    byId("assets").hidden = !is3D;
+    byId("home").hidden = !is3D && !dragCamera;
     byId("material").hidden = !is3D || shader.value !== "PBR";
     byId("hint").textContent = is3D
       ? "Drag to orbit · " + (navigator.maxTouchPoints ? "Pinch" : "Scroll") + " to zoom"
-      : "Move to interact";
+      : dragCamera ? "Drag to orbit" : "Move to interact";
     byId("notice").textContent = "";
     const target = selected();
     if (!original.has(target)) original.set(target, target.fragment);
@@ -201,7 +203,8 @@ export default function UI(data, renderer, refresh) {
   source.oninput = () => {
     drafts.set(selected(), source.value);
     try {
-      sessionStorage.setItem(storageKey(), source.value);
+      if (source.value === original.get(selected())) sessionStorage.removeItem(storageKey());
+      else sessionStorage.setItem(storageKey(), source.value);
     } catch {
       /* Keep the in-memory draft. */
     }
@@ -233,7 +236,10 @@ export default function UI(data, renderer, refresh) {
         show();
       })
   );
-  byId("home").onclick = renderer.controls.reset;
+  byId("home").onclick = () => {
+    if (selected().dragCamera) selected().dragCamera.fill(0);
+    else renderer.controls.reset();
+  };
   const expand = byId("expand");
   expand.onclick = () => {
     const active = byId("preview").classList.toggle("expanded");

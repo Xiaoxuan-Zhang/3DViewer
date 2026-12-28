@@ -333,7 +333,7 @@ class Renderer {
         WebGLFunc.sendUniformMat4ToGLSL(this.gl, value, name);
       } else if (type === "mouse") {
         const { width, height } = this.gl.canvas;
-        const [u, v] = this.pointerUV;
+        const [u, v] = this.scene.dragCamera || this.pointerUV;
         WebGLFunc.sendUniformVec2ToGLSL(this.gl, [u * width, v * height], name);
       } else if (type === "resolution") {
         const res = [this.gl.canvas.width, this.gl.canvas.height];

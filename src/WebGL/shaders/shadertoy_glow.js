@@ -192,6 +192,8 @@ void main() {
 `;
 
 export default {
+    // The original camera uses press/drag coordinates, with zero offset at rest.
+    dragCamera: [0, 0],
     vertex,
     fragment
 }

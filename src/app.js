@@ -119,6 +119,7 @@ const createFullScreenSquad = (storeData) => {
   };
   const currentShader = storeData.currentShader["2D"];
   const shader = storeData.shaders["2D"][currentShader];
+  scene.dragCamera = shader.dragCamera;
   // Set 2D texture
   if (currentShader in textures) {
     textures[currentShader].forEach((item, i) => {

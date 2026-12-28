@@ -31,9 +31,25 @@ const addImageLoaderPromises = (images) => {
   });
 };
 
+// Reset in 7ffc84c saved the full preset as a draft. Only retire that exact
+// stock copy. Even a one-character edit remains the user's own shader.
+async function migrateGlowReset() {
+  const key = "3DViewer:2D:Glow";
+  try {
+    const saved = sessionStorage.getItem(key);
+    if (!saved || !crypto.subtle) return;
+    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(saved));
+    const hex = Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, "0")).join("");
+    const oldPreset = "cf5fa0ca51247442e824b8458a3d83c19d6afe6d8e532c3215e1a9fa3e895c5e";
+    if (hex === oldPreset && sessionStorage.getItem(key) === saved) sessionStorage.removeItem(key);
+  } catch {
+    // Leave storage alone when browser privacy settings restrict access.
+  }
+}
+
 const loadContent = () => {
   // Load local resources
-  let promiseList = [];
+  let promiseList = [migrateGlowReset()];
   const models = Store.getById("model");
 
   // Load example 3D model textures
