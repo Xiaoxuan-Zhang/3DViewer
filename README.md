@@ -1,4 +1,4 @@
-# 3DViewer · Shader Studio
+# 3DViewer
 
 A WebGL 2 viewer for editing fragment shaders and previewing OBJ models.
 

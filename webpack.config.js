@@ -5,7 +5,7 @@ const path = require("path");
 module.exports = {
   plugins: [
     new HtmlWebpackPlugin({
-      title: "A WebGL Experiment",
+      title: "3DViewer",
       template: './src/index.html'
     }),
     new CleanWebpackPlugin()
