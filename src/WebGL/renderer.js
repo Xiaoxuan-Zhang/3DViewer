@@ -26,7 +26,7 @@ class Renderer {
     this.fogFar = 100.0;
     this.fogAmount = 0.5;
     this.fogColor = [255, 255, 255];
-    this.mousePos = [0.0, 0.0];
+    this.pointerUV = [0.0, 0.0];
 
     this.domElement = document.getElementById(divId);
     if (!this.domElement) {
@@ -332,7 +332,9 @@ class Renderer {
       } else if (type === "mat4") {
         WebGLFunc.sendUniformMat4ToGLSL(this.gl, value, name);
       } else if (type === "mouse") {
-        WebGLFunc.sendUniformVec2ToGLSL(this.gl, this.mousePos, name);
+        const { width, height } = this.gl.canvas;
+        const [u, v] = this.pointerUV;
+        WebGLFunc.sendUniformVec2ToGLSL(this.gl, [u * width, v * height], name);
       } else if (type === "resolution") {
         const res = [this.gl.canvas.width, this.gl.canvas.height];
         WebGLFunc.sendUniformVec2ToGLSL(this.gl, res, name);

@@ -37,10 +37,13 @@ export default function controls(renderer) {
       (e) => pointers.delete(e.pointerId);
   canvas.onpointermove = (e) => {
     const r = canvas.getBoundingClientRect();
-    renderer.mousePos = [
-      ((e.clientX - r.left) * canvas.width) / r.width,
-      ((r.bottom - e.clientY) * canvas.height) / r.height,
-    ];
+    // Keep pointer input relative across resizes, independent of the 3D orbit.
+    if (!renderer.scene?.skybox) {
+      renderer.pointerUV = [
+        clamp((e.clientX - r.left) / r.width, 0, 1),
+        clamp((r.bottom - e.clientY) / r.height, 0, 1),
+      ];
+    }
     const prev = pointers.get(e.pointerId);
     if (!prev || !renderer.scene?.skybox) return;
     if (pointers.size === 2) {

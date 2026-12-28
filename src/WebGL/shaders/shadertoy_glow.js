@@ -1,7 +1,7 @@
 import vertex from "src/WebGL/shaders/shadertoy_vertex.js";
 
 var fragment = `#version 300 es
-precision mediump float;
+precision highp float;
 
 uniform vec2 u_mouse;
 uniform float u_time;
@@ -129,15 +129,15 @@ mat3 getCamera( in vec3 ta, in vec3 ro )
 vec3 render( in vec2 fragCoord )
 {
     vec3 col = vec3(0.0);
-    vec2 uv = v_texCoord;
-    uv.x *= iResolution.x/iResolution.y;
+    // Aim the centre ray at the origin and fit the orbit in either orientation.
+    vec2 uv = (fragCoord - 0.5*iResolution) / min(iResolution.x, iResolution.y);
     
     vec2 mouse = iMouse.xy/iResolution.xy;
     float aTime = iTime*0.4;
     vec3 ro = vec3(8.0*cos(aTime+mouse.x*6.28),mouse.y*2.0,8.0*sin(aTime+mouse.x*6.28));
     vec3 ta = vec3(0.0,0.0,0.0);
     mat3 cam = getCamera(ta,ro);
-    vec3 rd = cam*(vec3(uv,0.9));
+    vec3 rd = normalize(cam * vec3(uv, 0.9));
     
     vec3 tex = texture(u_cubemap,rd).rgb;
     vec3 backCol = vec3(tex.r*tex.g*tex.b);
@@ -170,7 +170,7 @@ void mainImage( out vec4 fragColor, in vec2 fragCoord )
     {
         for ( float i = 0.0; i < float(AA); ++i )
         {
-            vec2 off = -0.5+vec2(j,i)/float(AA);
+            vec2 off = (vec2(j,i) + 0.5) / float(AA) - 0.5;
             col += render(fragCoord+off);
         }
     }
