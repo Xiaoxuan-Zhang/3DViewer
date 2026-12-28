@@ -244,6 +244,18 @@ class Renderer {
     }
   }
 
+  // Refresh the current material without resetting the camera or recompiling shaders.
+  updateTexture(name, image) {
+    this.scene.geometries.forEach(geo => {
+      const uniform = geo.material.uniforms[name];
+      if (!uniform || uniform.type !== "texture") return;
+      const texture = uniform.value;
+      texture.image = image;
+      this.gl.deleteTexture(texture.textureObj);
+      this._assignTextureObj({[name]: uniform});
+    });
+  }
+
   _createTextures() {
     this.scene.geometries.forEach( geo => {
       const uniforms = geo.material.uniforms;

@@ -47,6 +47,7 @@ uniform sampler2D u_color;
 uniform sampler2D u_metallic;
 uniform sampler2D u_roughness;
 uniform sampler2D u_ao;
+uniform sampler2D u_emission;
 uniform sampler2D u_normal;
 
 in vec3 v_normal;
@@ -135,10 +136,11 @@ void main(){
     vec3 lightDir = lightPos - fragPos;
 
     vec3 albedo = pow(texture(u_color, v_texCoord).rgb, vec3(2.2));
+    vec3 emission = pow(texture(u_emission, v_texCoord).rgb, vec3(2.2));
     vec3 ao = texture(u_ao, v_texCoord).rgb;
     vec3 Lo = calcLight(N, viewDir, lightDir, albedo);
     vec3 ambient = vec3(0.03) * albedo * ao;
-    vec3 col = Lo + ambient;
+    vec3 col = Lo + ambient + emission;
     // HDR tonemapping
     col = col / (col + vec3(1.0));
     // gamma correct

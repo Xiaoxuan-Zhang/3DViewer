@@ -41,6 +41,7 @@ const mapLabels = {
   metallic: "Metallic",
   roughness: "Roughness",
   ao: "AO",
+  emission: "Emission",
 };
 
 function setupAssets(data, refresh, renderer) {
@@ -48,24 +49,51 @@ function setupAssets(data, refresh, renderer) {
   const model = byId("model"),
     notice = byId("notice");
   const current = () => data.model[data.currentModel];
-  const white = document.createElement("canvas");
-  white.width = white.height = 1;
-  const ctx = white.getContext("2d");
-  ctx.fillStyle = "white";
-  ctx.fillRect(0, 0, 1, 1);
+  function solid(color) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 1, 1);
+    return canvas;
+  }
+  const white = solid("white");
+  const black = solid("black");
   Object.values(data.model).forEach((item) => {
     if (!item.textures.ao?.img) item.textures.ao = { img: white };
+    // Always bind an explicit black texel so emission cannot alias texture unit zero.
+    item.textures.emission = { img: black };
   });
+
+  function applyMap(key, target, img, name) {
+    if (target.url) URL.revokeObjectURL(target.url);
+    Object.assign(target, { img, url: img.src, name, pending: null });
+    if (target !== current().textures[key]) return;
+    notice.textContent = "";
+    redraw();
+    if (data.currentScene === "3D") renderer.updateTexture("u_" + key, img);
+  }
+
+  byId("clear-emission").onclick = () => {
+    applyMap("emission", current().textures.emission, black);
+    byId("maps").querySelector('[data-map="emission"] input').focus();
+  };
+
   function redraw() {
+    const emission = current().textures.emission;
+    byId("emission-info").hidden = !emission.name;
+    byId("emission-name").textContent = emission.name || "";
     byId("maps").replaceChildren();
     for (const [key, name] of Object.entries(mapLabels)) {
       const target = current().textures[key];
       const label = document.createElement("label");
       label.className = "file";
-      label.title = target.name || target.path?.split("/").pop() || "White";
+      label.dataset.map = key;
+      label.title = target.name || target.path?.split("/").pop() ||
+        (key === "emission" ? "Add emission map" : "White");
       const thumb = new Image();
       thumb.alt = "";
-      thumb.src = target.img.src || white.toDataURL();
+      thumb.src = target.img.src || target.img.toDataURL();
       const input = document.createElement("input");
       input.type = "file";
       input.accept = "image/*";
@@ -86,16 +114,13 @@ function setupAssets(data, refresh, renderer) {
             notice.textContent = "Choose an image up to " + limit + " pixels per side.";
             return;
           }
-          if (target.url) URL.revokeObjectURL(target.url);
-          Object.assign(target, { img, url: img.src, name: file.name });
-          notice.textContent = "";
-          if (target === current().textures[key]) {
-            redraw();
-            if (data.currentScene === "3D") refresh();
-          }
+          applyMap(key, target, img, file.name);
         } catch {
-          notice.textContent = "Choose a valid image for " + name + ".";
+          if (target.pending === img && target === current().textures[key]) {
+            notice.textContent = "Choose a valid image for " + name + ".";
+          }
         } finally {
+          if (target.pending === img) target.pending = null;
           if (target.img !== img) URL.revokeObjectURL(img.src);
         }
       };

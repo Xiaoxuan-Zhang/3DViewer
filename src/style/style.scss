@@ -249,8 +249,8 @@ details[open] > summary:after {
 }
 #maps {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 6px;
 }
 #maps .file {
   background: none;
@@ -366,11 +366,24 @@ textarea::selection {
     font-size: 16px;
   }
 }
-@media (max-width: 400px) {
+#material {
+  container-type: inline-size;
+}
+@container (min-width: 366px) {
   #maps {
-    grid-template-columns: 1fr 1fr 1fr 1.3fr 1fr;
-    gap: 4px;
+    grid-template-columns: 1fr 1fr 1fr 1.15fr 1fr 1fr;
   }
+}
+#emission-info {
+  margin-top: 12px;
+}
+#emission-name {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: #c9cdd3;
 }
 @media (max-width: 430px) {
   #resolution {
@@ -380,9 +393,6 @@ textarea::selection {
 @media (max-width: 370px) {
   #modes svg {
     display: none;
-  }
-  #maps .file {
-    font-size: 10px;
   }
 }
 @media (min-width: 900px) {
@@ -436,10 +446,6 @@ textarea::selection {
   .code {
     flex: 1;
     height: 32vh;
-  }
-  #maps {
-    gap: 8px;
-    grid-template-columns: 1fr 1fr 1fr 1.15fr 1fr;
   }
   #maps img {
     height: 54px;

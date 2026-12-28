@@ -16,6 +16,8 @@ browser can fetch the bundled models.
   arrow keys to orbit, +/− to zoom and Home to reset.
 - Select **OBJ** to replace the mesh. In **PBR**, choose a texture thumbnail
   to replace that map. The imported mesh inherits the selected material.
+  **Emission** adds the map’s linear color before tone mapping, independently
+  of direct light and ambient occlusion. **Clear emission** restores black.
   Files are local to the open page. Models without UVs sample one texel.
 - Open **Shader editor** to edit the selected fragment shader. Changes compile
   automatically after a short pause. **Run** or Ctrl/Command + Enter compiles
