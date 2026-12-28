@@ -129,7 +129,7 @@ mat3 getCamera( in vec3 ta, in vec3 ro )
 vec3 render( in vec2 fragCoord )
 {
     vec3 col = vec3(0.0);
-    vec2 uv = u_texCoord;
+    vec2 uv = v_texCoord;
     uv.x *= iResolution.x/iResolution.y;
     
     vec2 mouse = iMouse.xy/iResolution.xy;

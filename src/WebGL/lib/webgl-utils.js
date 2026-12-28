@@ -223,7 +223,13 @@ const useShader = (gl, program) => {
 const createProgram = (gl, vshader, fshader, transformFeedbackProperties = null) => {
   // Create shader object
   const vertexShader = loadShader(gl, gl.VERTEX_SHADER, vshader);
-  const fragmentShader = loadShader(gl, gl.FRAGMENT_SHADER, fshader);
+  let fragmentShader;
+  try {
+    fragmentShader = loadShader(gl, gl.FRAGMENT_SHADER, fshader);
+  } catch (error) {
+    gl.deleteShader(vertexShader);
+    throw error;
+  }
   if (!vertexShader || !fragmentShader) {
     return null;
   }
@@ -248,16 +254,15 @@ const createProgram = (gl, vshader, fshader, transformFeedbackProperties = null)
   }
   // Link the program object
   gl.linkProgram(program);
-
+  gl.deleteShader(vertexShader);
+  gl.deleteShader(fragmentShader);
   // Check the result of linking
   const linked = gl.getProgramParameter(program, gl.LINK_STATUS);
   if (!linked) {
     const error = gl.getProgramInfoLog(program);
-    console.log(`Failed to link program: ${error}`);
+
     gl.deleteProgram(program);
-    gl.deleteShader(fragmentShader);
-    gl.deleteShader(vertexShader);
-    return null;
+    throw new Error('Link error: ' + error);
   }
   return program;
 };
@@ -287,9 +292,8 @@ const loadShader = (gl, type, source) => {
   const compiled = gl.getShaderParameter(shader, gl.COMPILE_STATUS);
   if (!compiled) {
     const error = gl.getShaderInfoLog(shader);
-    console.log(`Failed to compile shader: ${error}`);
     gl.deleteShader(shader);
-    return null;
+    throw new Error(error || 'Shader compilation failed');
   }
 
   return shader;

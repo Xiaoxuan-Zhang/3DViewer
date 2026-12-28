@@ -243,10 +243,10 @@ Camera.prototype.updateViewProjectionInvMatrix = function() {
   let v = new Matrix4();
   v.set(this.viewMatrix);
   //remove translation
-  v[12] = 0.0;
-  v[13] = 0.0;
-  v[14] = 0.0;
-  v[15] = 1.0;
+  v.elements[12] = 0.0;
+  v.elements[13] = 0.0;
+  v.elements[14] = 0.0;
+  v.elements[15] = 1.0;
   m.concat(v); // projection * view
   this.viewProjectionInvMatrix.setInverseOf(m); // get the inverse of the projectionViewMatrix
 }

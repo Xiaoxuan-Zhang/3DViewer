@@ -97,7 +97,7 @@ const appData = {
       "3D": "PBR"
     },
     lightInfo: {
-      position: [-10.0, 10.0, 5.0],
+      position: [-2.5, 3.5, 4.0],
       color: [1.0, 1.0, 0.97]
     },
     cameraInfo: {
@@ -112,13 +112,6 @@ const appData = {
         "path": caseModel, 
         "model": null,
         "text": "",
-        "transform": {
-          "translate": [0.0, -2.0, -5.0],
-          "rotateAxis": [0, 1, 0],
-          "rotateDegree": 0,
-          "autoRotate": false,
-          "scale": [0.1, 0.1, 0.1]
-        },
         "textures": {
           "normal": {
             path: caseNormal,
@@ -144,11 +137,6 @@ const appData = {
             path: caseAO,
             img: null,
             desc: "AmbientOcclusion"
-          },
-          "emission": {
-            path: null,
-            img: null,
-            desc: "Emission"
           }
         },
       },
@@ -157,12 +145,6 @@ const appData = {
         "path": cupModel,
         "model": null,
         "text": "",
-        "transform": {
-          "translate": [0.0, -1.0, -2.0],
-          "rotateAxis": [0, 1, 0],
-          "rotateDegree": 0,
-          "autoRotate": false,
-        },
         "textures": {
           "normal": {
             path: cupNormal,
@@ -189,15 +171,8 @@ const appData = {
       "cube": {
         "modelType": "custom",
         "path": cube, 
-        "model": cube,
+        "model": null,
         "text": "",
-        "transform": {
-          "translate": [0.0, -2.0, -5.0],
-          "rotateAxis": [0, 1, 0],
-          "rotateDegree": 0,
-          "autoRotate": false,
-          "scale": [1.0, 1.0, 1.0]
-        },
         "textures": {
           "normal": {
             path: wallNormal,
@@ -223,11 +198,6 @@ const appData = {
             path: null,
             img: null,
             desc: "AmbientOcclusion"
-          },
-          "emission": {
-            path: null,
-            img: null,
-            desc: "Emission"
           }
         },
       }

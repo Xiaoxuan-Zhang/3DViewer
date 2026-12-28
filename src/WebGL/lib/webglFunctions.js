@@ -19,7 +19,6 @@ export function send2DTextureToGLSL(gl, val, textureUnit, uniformName) {
 
   let loc = gl.getUniformLocation(gl.program, uniformName);
   if (!loc) {
-    console.log('Failed to get the storage location of ' + uniformName);
     return false;
   }
 
@@ -46,7 +45,6 @@ export function send2DTextureToGLSL(gl, val, textureUnit, uniformName) {
 export function sendCubemapToGLSL(gl, val, textureUnit, uniformName) {
   let loc = gl.getUniformLocation(gl.program, uniformName);
   if (!loc) {
-    console.log('Failed to get the storage location of' + uniformName);
     return false;
   }
 
@@ -234,7 +232,6 @@ export function sendAttributeBufferToGLSL(gl, buffer, dataCount, attribName, dat
 
   let attribLoc = gl.getAttribLocation(gl.program, attribName);
   if (attribLoc < 0) {
-    console.log('Failed to get the storage location of ' + attribName);
     return -1;
   }
   // Enable the assignment to an attribute variable
@@ -290,8 +287,7 @@ export function tellGLSLToDrawArrays(gl, pointCount) {
  */
 export function sendUniformUintToGLSL(gl, val, uniformName) {
   let val_loc = gl.getUniformLocation(gl.program, uniformName);
-  if (val_loc < 0) {
-    console.log('Failed to get the storage location of ' + uniformName);
+  if (val_loc === null) {
     return;
   }
   gl.uniform1ui(val_loc, val);
@@ -307,8 +303,7 @@ export function sendUniformUintToGLSL(gl, val, uniformName) {
  */
 export function sendUniformFloatToGLSL(gl, val, uniformName) {
   let val_loc = gl.getUniformLocation(gl.program, uniformName);
-  if (val_loc < 0) {
-    console.log('Failed to get the storage location of ' + uniformName);
+  if (val_loc === null) {
     return;
   }
   gl.uniform1f(val_loc, val);
@@ -324,8 +319,7 @@ export function sendUniformFloatToGLSL(gl, val, uniformName) {
  */
 export function sendUniformVec4ToGLSL(gl, val, uniformName) {
   let val_loc = gl.getUniformLocation(gl.program, uniformName);
-  if (val_loc < 0) {
-    console.log('Failed to get the storage location of ' + uniformName);
+  if (val_loc === null) {
     return;
   }
   gl.uniform4f(val_loc, val[0], val[1], val[2], val[3]);
@@ -341,8 +335,7 @@ export function sendUniformVec4ToGLSL(gl, val, uniformName) {
  */
 export function sendUniformVec3ToGLSL(gl, val, uniformName) {
   let val_loc = gl.getUniformLocation(gl.program, uniformName);
-  if (val_loc < 0) {
-    console.log('Failed to get the storage location of ' + uniformName);
+  if (val_loc === null) {
     return;
   }
   gl.uniform3f(val_loc, val[0], val[1], val[2]);
@@ -358,8 +351,7 @@ export function sendUniformVec3ToGLSL(gl, val, uniformName) {
  */
 export function sendUniformVec2ToGLSL(gl, val, uniformName) {
   let val_loc = gl.getUniformLocation(gl.program, uniformName);
-  if (val_loc < 0) {
-    console.log('Failed to get the storage location of ' + uniformName);
+  if (val_loc === null) {
     return;
   }
   gl.uniform2f(val_loc, val[0], val[1]);
@@ -375,8 +367,7 @@ export function sendUniformVec2ToGLSL(gl, val, uniformName) {
  */
 export function sendUniformMat4ToGLSL(gl, val, uniformName) {
    let val_loc = gl.getUniformLocation(gl.program, uniformName);
-   if (val_loc < 0) {
-     console.log('Failed to get the storage location of ' + uniformName);
+   if (val_loc === null) {
      return;
    }
    gl.uniformMatrix4fv(val_loc, false, val.elements);

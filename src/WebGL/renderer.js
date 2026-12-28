@@ -1,3 +1,4 @@
+import controls from './controls';
 import * as  WebGLUtils from 'src/WebGL/lib/webgl-utils';
 import * as WebGLFunc from 'src/WebGL/lib/webglFunctions.js';
 import Material from "src/WebGL/material.js";
@@ -15,21 +16,16 @@ class Renderer {
     this.divId = divId;
     this.gl = null;
     // Resources
-    this.shaderProgram = {};
-    this.models = {};
     this.framebuffer = {};
     this.scene = null;
     this.camera = null;
     this.final = null;
     this.multiPassEnabled = false;
     this.frameBufferTexture = {};
-    this.fogNear = 0.1,
-    this.fogFar = 20.0;
+    this.fogNear = 0.1;
+    this.fogFar = 100.0;
     this.fogAmount = 0.5;
     this.fogColor = [255, 255, 255];
-    this.isMousedown = false;
-    this.lastMouse = [0.0, 0.0];
-    this.deltaMouse = [0.0, 0.0];
     this.mousePos = [0.0, 0.0];
 
     this.domElement = document.getElementById(divId);
@@ -38,22 +34,26 @@ class Renderer {
       return false;
     }
     
-    this.gl = WebGLUtils.getWebGLContext(this.domElement, true);
+    this.gl = this.domElement.getContext('webgl2', {alpha:false});
     if (!this.gl) {
-      console.log('Failed to get the webgl context');
-      return false;
+      throw new Error('WebGL 2 is unavailable. Enable hardware acceleration or try another browser.');
     }
     this._initFramebuffers();
-    this._initEventHandelers();
+    this.controls = controls(this);
   }
 
   init(scene, camera) {
+    this.disposeScene();
+    // A fresh VAO prevents stale enabled attributes pointing to deleted buffers.
+    this.vao = this.gl.createVertexArray();
+    this.gl.bindVertexArray(this.vao);
     this.scene = scene;
     this.camera = camera;
     this._initWebGLContext();
     this._createTextures();
     this._compileShaders();
-    this._createFinalSquad();
+    this.final = null;
+    if (this.multiPassEnabled) this._createFinalSquad();
     this._createBufferData();
     this.resizeCanvas();
   }
@@ -67,7 +67,7 @@ class Renderer {
 
   resizeCanvas() {
     const gl = this.gl;
-    let realToCSSPixels = window.devicePixelRatio;
+    let realToCSSPixels = Math.min(2, window.devicePixelRatio);
     // Lookup the size the browser is displaying the canvas in CSS pixels
     // and compute a size needed to make our drawingbuffer match it in
     // device pixels.
@@ -87,7 +87,8 @@ class Renderer {
     if (this.camera) {
       this.camera.setAspectRatio(gl.canvas.clientWidth / gl.canvas.clientHeight);
     }
-    this._updateRenderTexture();
+    this.controls.apply();
+    if (this.multiPassEnabled) this._updateRenderTexture();
 
   }
   
@@ -178,66 +179,32 @@ class Renderer {
     }
   }
 
-  _initEventHandelers() {
-    // Mouse drag
-    const canvas = this.domElement;
-    canvas.onmouseup = ev => {
-      this.isMousedown = false;
-    };
-    canvas.onmousedown = ev => {
-      this.isMousedown = true;
-      this._handleMouseClick(ev)
-    };
-    canvas.onmousemove = ev => {
-      if (this.isMousedown) {
-        this._handleMouseClick(ev);
-      } else {
-        let x = ev.clientX;
-        let y = ev.clientY;
-        let rect = ev.target.getBoundingClientRect();
-        x = (x - rect.left) * 2.0/canvas.width - 1.0;
-        y = (y - rect.top) * -2.0/canvas.height + 1.0;
-        this.lastMouse = [x, y];
+  disposeScene() {
+    if (!this.scene) return;
+    const gl = this.gl;
+    gl.deleteVertexArray(this.vao);
+    for (const geo of [...this.scene.geometries, this.scene.skybox, this.final]) {
+      if (!geo) continue;
+      gl.deleteProgram(geo.material.shaderProgram);
+      Object.values(geo.buffer).forEach(entry => gl.deleteBuffer(entry.buffer));
+      if (geo !== this.final) {
+        Object.values(geo.material.uniforms).forEach(({value}) => {
+          if (value?.textureObj) gl.deleteTexture(value.textureObj);
+        });
       }
-    };
-
-    // Camera movement with keyboard
-    document.addEventListener('keydown', (ev) => {
-      if (this.camera) {
-        if(ev.key == 'w') {
-          this.camera.move("forward");
-        } else if (ev.key == 's') {
-          this.camera.move("backward");
-        } else if (ev.key == 'a') {
-          this.camera.move("right");
-        } else if (ev.key == 'd'){
-          this.camera.move("left");
-        } else if (ev.key == 'i'){
-          this.camera.rotate("up");
-        } else if (ev.key == 'k'){
-          this.camera.rotate("down");
-        } else if (ev.key == 'j'){
-          this.camera.rotate("left");
-        } else if (ev.key == 'l'){
-          this.camera.rotate("right");
-        } else { return; } // Prevent the unnecessary drawing
-      }
-    });
+    }
   }
 
-  _handleMouseClick(ev) {
-    const canvas = this.domElement;
-    let x = ev.clientX;
-    let y = ev.clientY;
-    let rect = ev.target.getBoundingClientRect();
-    x = (x - rect.left) * 2.0/canvas.width - 1.0;
-    y = (y - rect.top) * -2.0/canvas.height + 1.0;
-    let deltaMouse = [];
-    deltaMouse[0] = x - this.lastMouse[0];
-    deltaMouse[1] = y - this.lastMouse[1];
-    this.lastMouse = [x, y];
-    this.mousePos = [ev.clientX, rect.height - ev.clientY];
-    this.camera.rotateWithMouse(deltaMouse[0], deltaMouse[1]);
+  updateShader(shader, fragment) {
+    const gl = this.gl;
+    const program = WebGLUtils.createShader(gl, shader.vertex, fragment);
+    for (const geo of [...this.scene.geometries, this.scene.skybox, this.final]) {
+      if (geo && geo.material.shaders === shader) {
+        gl.deleteProgram(geo.material.shaderProgram);
+        geo.material.shaderProgram = program;
+      }
+    }
+    shader.fragment = fragment;
   }
 
   _createBufferData() {
@@ -248,7 +215,7 @@ class Renderer {
       geo.setBuffer('Normals', WebGLFunc.createBufferData(this.gl, new Float32Array(geo.normals)), 3);
       
       if (geo.indices.length > 0) {
-        geo.setBuffer('Indices', WebGLFunc.createElementArrayBuffer(this.gl, new Uint16Array(geo.indices)), 3);
+        geo.setBuffer('Indices', WebGLFunc.createElementArrayBuffer(this.gl, new Uint32Array(geo.indices)), 3);
       }
       if (geo.tangents.length > 0) {
         geo.setBuffer('Tangents', WebGLFunc.createBufferData(this.gl, new Float32Array(geo.tangents)), 3);
@@ -367,7 +334,7 @@ class Renderer {
       } else if (type === "mouse") {
         WebGLFunc.sendUniformVec2ToGLSL(this.gl, this.mousePos, name);
       } else if (type === "resolution") {
-        const res = [this.gl.canvas.clientWidth, this.gl.canvas.clientHeight];
+        const res = [this.gl.canvas.width, this.gl.canvas.height];
         WebGLFunc.sendUniformVec2ToGLSL(this.gl, res, name);
       }
     }
@@ -419,7 +386,8 @@ class Renderer {
     this._sendLightUniforms();
 
     if (indices.length > 0) {
-      WebGLFunc.tellGLSLToDrawCurrentBuffer(this.gl, indices.length);
+      this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, buffer.Indices.buffer);
+      this.gl.drawElements(this.gl.TRIANGLES, indices.length, this.gl.UNSIGNED_INT, 0);
     } else {
       WebGLFunc.tellGLSLToDrawArrays(this.gl, vertices.length/3);
     }

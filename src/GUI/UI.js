@@ -1,251 +1,255 @@
-import Sidebar from 'src/GUI/Components/Sidebar';
-import TextWidget from 'src/GUI/Components/TextWidget';
-import Accordion from './Components/Accordion';
-import FileLoader from "./Components/FileUploader";
-import Dropdown from "./Components/Dropdown";
-import Tabs from "./Components/Tabs";
+import parseObj from "../WebGL/lib/objParser";
 
-/**
- * UI component
- *
- * @author "Xiaoxuan Zhang"
- * @public
- */
-const UIComponent = store => {
-  let sidebarId = "main-panel";
-  let listeners = {
-    "SUBMIT_SHADER": [],
-    "SELECT_SCENE": [],
-    "UPDATE_MODEL": [],
-    "SELECT_SHADER_2D": [],
-    "SELECT_SHADER_3D": []
+const byId = (id) => document.getElementById(id);
+
+function setupEditor() {
+  const source = byId("source"),
+    lines = byId("lines"),
+    highlight = byId("highlight");
+  source.onscroll = () => {
+    lines.scrollTop = highlight.scrollTop = source.scrollTop;
+    highlight.scrollLeft = source.scrollLeft;
   };
-  let rootElement = document.createElement("div");
-  rootElement.setAttribute("id", "ui-root");
-  document.body.appendChild(rootElement);
-  const sidebar = new Sidebar(sidebarId);
-  
-  const modelOptions = createModelEditor(store);
-  const shaderOptions = createShaderEditor(store);
-
-  let accordion = new Accordion();
-  accordion.addItem({name: "Settings", item: modelOptions});
-  accordion.addItem({name: "Shaders", item: shaderOptions});
-  
-  sidebar.getElement().appendChild(accordion.getElement());
-  rootElement.appendChild(sidebar.getElement());
-
-  // Bind events
-  shaderOptions.querySelectorAll("textarea").forEach( editor => {
-    editor.addEventListener("keyup", e => {
-      if (e.target) {
-        sessionStorage.setItem(e.target.id, e.target.value);
-      }
-    });
-  })
-
-  shaderOptions.querySelectorAll("a").forEach( btn => {
-    btn.addEventListener("click", e => {
-      const sceneSelector = document.getElementById("selector-scene");
-      const selectedScene = sceneSelector.options[sceneSelector.selectedIndex].text;
-      const shaderSelector = document.getElementById(`selector-shader-editor-${sceneSelector.value}`);
-      const selectedShader = shaderSelector.options[shaderSelector.selectedIndex].text;
-      listeners["SUBMIT_SHADER"].forEach(func => func(selectedScene, selectedShader));
-    });
-  })
-
-  shaderOptions.querySelector("#selector-shader-editor-2d").addEventListener("change", e => {
-    const selectedShader = getSelectedOption("selector-shader-editor-2d");
-    listeners["SELECT_SHADER_2D"].forEach(func => func(selectedShader));
-  });
-
-  shaderOptions.querySelector("#selector-shader-editor-3d").addEventListener("change", e => {
-    const selectedShader = getSelectedOption("selector-shader-editor-3d");
-    listeners["SELECT_SHADER_3D"].forEach(func => func(selectedShader));
-  });
-
-  modelOptions.querySelector("#selector-scene").addEventListener("change", e => {
-    const selected = getSelectedOption("selector-scene");
-    // Toggle on model loader if 3d is selected
-    toggleModelLoader(selected);
-    // Toggle corresponding shader tab
-    toggleShaderTab(selected);
-    listeners["SELECT_SCENE"].forEach(func => func(selected));
-  });
-
-  modelOptions.querySelector("#model-editor-submit").addEventListener("click", e => {
-    listeners["UPDATE_MODEL"].forEach(func => func());
-  })
-  
-  const addListener = (target, listener) => {
-    if (!(target in listeners)) {
-      listeners[target] = [];
-    }
-    listeners[target].push(listener);
+  function paint() {
+    const code = source.value;
+    lines.textContent =
+      code
+        .split("\n")
+        .map((_, i) => i + 1)
+        .join("\n") + "\n ";
+    const escaped = code.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    highlight.innerHTML =
+      escaped.replace(
+        /\/\/.*|\/\*[\s\S]*?\*\/|#.*|\b(?:uniform|precision|highp|mediump|const|in|out|void|if|else|for|return|float|int|vec[234]|mat[234]|sampler2D|[0-9]+\.?[0-9]*)\b/g,
+        (token) => {
+          const tag = token.startsWith("/")
+            ? "em"
+            : /^(vec|mat|float|int|sampler|[0-9])/.test(token)
+              ? "i"
+              : "b";
+          return "<" + tag + ">" + token + "</" + tag + ">";
+        }
+      ) + "\n ";
+    source.onscroll();
   }
- 
-  return {
-    rootElement,
-    addListener
-  }
+  return paint;
+}
+
+const mapLabels = {
+  color: "Color",
+  normal: "Normal",
+  metallic: "Metallic",
+  roughness: "Roughness",
+  ao: "AO",
 };
 
-const getSelectedOption = id => {
-  const ele = document.getElementById(id);
-  return ele.options[ele.selectedIndex].text;
-}
-
-const addToList = (parent, child) => {
-  const li = document.createElement("li");
-  li.className = "pv1 ba bl-0 bt-0 br-0 b--dotted b--white-30";
-  li.appendChild(child);
-  parent.appendChild(li);
-  return li;
-}
-
-const getImageName = (imgObj) => {
-  let name = "";
-  if (imgObj) {
-    const src = imgObj.src;
-    name = getFileName(src);
-  }
-  return name;
-}
-
-const getFileName = (filePath) => {
-  let name = "";
-  if (filePath !== "") {
-    name = filePath.substring(filePath.lastIndexOf("/") + 1)
-  }
-  return name;
-}
-
-const createModelLoader = (store) => {
-  const loaderDiv = document.createElement("div");
-  loaderDiv.id = "model-loader";
-  const ul = document.createElement("ul");
-  ul.className = "list pl0 measure center mt1 mb1";
-  loaderDiv.appendChild(ul);
-  const { currentModel, model } = store.get();
-  const { path, textures } = model[currentModel];
-
-  // Create model loader
-  const modelLoader = new FileLoader("model", "Model(.obj)", ".obj", getFileName(path));
-  modelLoader.bindEvent(null, "change", file => {
-    processObj(store, "text", file, updateObjToStore);
+function setupAssets(data, refresh, renderer) {
+  const limit = renderer.gl.getParameter(renderer.gl.MAX_TEXTURE_SIZE);
+  const model = byId("model"),
+    notice = byId("notice");
+  const current = () => data.model[data.currentModel];
+  const white = document.createElement("canvas");
+  white.width = white.height = 1;
+  const ctx = white.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, 1, 1);
+  Object.values(data.model).forEach((item) => {
+    if (!item.textures.ao?.img) item.textures.ao = { img: white };
   });
-  addToList(ul, modelLoader.getElement());
-
-  // Create texture loaders
-  Object.keys(textures).forEach( key => {
-    const texture = textures[key];
-    const fileLoaders = new FileLoader(key, texture.desc, "image/*", getImageName(texture.img));
-    fileLoaders.bindEvent(null, "change", file => {
-      processImage(store, key, file, updateTextureToStore);
-    })
-    addToList(ul, fileLoaders.getElement());
-  })
-  const submitBtn = document.createElement("a");
-  submitBtn.id = "model-editor-submit";
-  submitBtn.className = "f7 link dim br1 ph3 pv2 mb2 mt2 dib white bg-dark-green cursor-pointer";
-  submitBtn.innerText = "Update";
-  loaderDiv.appendChild(submitBtn);
-  return loaderDiv;
-}
-
-const processImage = (store, key, file, imageHandler) => {
-  const reader = new FileReader();
-  const image = new Image();
-  reader.onload = e => {
-    image.src = e.target.result;
-    imageHandler(store, key, image);
-  }
-  reader.readAsDataURL(file);
-}
-
-const processObj = (store, key, file, objHandler) => {
-  const reader = new FileReader();
-  reader.onload = e => {
-    objHandler(store, key, e.target.result);
-  }
-  reader.readAsText(file);
-}
-
-const updateTextureToStore = (store, key, fileObj) => {
-  const model = store.getById("model");
-  const currentModel = store.getById("currentModel");
-  model[currentModel].textures[key].img = fileObj;
-  store.setDataById("model", model);
-}
-
-const updateObjToStore = (store, key, fileObj) => {
-  const model = store.getById("model");
-  const currentModel = store.getById("currentModel");
-  model[currentModel][key] = fileObj;
-  store.setDataById("model", model);
-}
-
-const createModelEditor = (store) => {
-  const currentScene = store.getById("currentScene");
-  const modelEditorDiv = document.createElement("div");
-  modelEditorDiv.setAttribute("id", "model-editor");
-  const sceneSelector = new Dropdown("scene", "Select a scene", ["3D", "2D"], currentScene);
-  modelEditorDiv.appendChild(sceneSelector.getElement());
-  const divider = document.createElement("div");
-  divider.className = "divider";
-  modelEditorDiv.appendChild(divider);
-  const modelLoader = createModelLoader(store);
-  if (currentScene === "2D") {
-    modelLoader.style.display = "none";
-  }
-  modelEditorDiv.appendChild(modelLoader);
-  
-  return modelEditorDiv;
-}
-
-const toggleModelLoader = (type) => {
-  const enabled = type === "2D" ? false : true;
-  const ele = document.getElementById("model-loader");
-  if (ele) {
-    ele.style.display = enabled ? "block" : "none";
-  }
-}
-
-const toggleShaderTab = (type) => {
-  const enabled3D = type === "3D";
-  const div2d = document.getElementById("editor-2d");
-  const div3d = document.getElementById("editor-3d");
-  div2d.style.display = !enabled3D? "block" : "none";
-  div3d.style.display = enabled3D? "block" : "none";
-}
-
-const createShaderEditor = (store) => {
-  const { shaders, currentShader, currentScene } = store.get();
-  const shaderEditorDiv = document.createElement("div");
-  shaderEditorDiv.setAttribute("id", "shader-editor-wrapper");
-  // Add wrappers for different shader types in order to respond to 3D/2D scene
-  Object.keys(shaders).forEach( type => {
-    const typeLower = type.toLowerCase();
-    const wrapper = document.createElement("div");
-    wrapper.id = `editor-${typeLower}`;
-    const shaderItems = shaders[type];
-    // Add text widgets for all shaders
-    const items = [];
-    const current = currentShader[type];
-    Object.keys(shaderItems).forEach( id => {
-      const { fragment } = shaderItems[id];
-      const textWidget = new TextWidget(id, id, fragment);
-      items.push({title: id, content: textWidget.getElement()});
-    })
-    const tabs = new Tabs(`shader-editor-${typeLower}`, items, current);
-    wrapper.appendChild(tabs.getElement());
-    if (type !== currentScene) {
-      // Hide 2d/3d wrapper by default
-      wrapper.style.display = "none"
+  function redraw() {
+    byId("maps").replaceChildren();
+    for (const [key, name] of Object.entries(mapLabels)) {
+      const target = current().textures[key];
+      const label = document.createElement("label");
+      label.className = "file";
+      label.title = target.name || target.path?.split("/").pop() || "White";
+      const thumb = new Image();
+      thumb.alt = "";
+      thumb.src = target.img.src || white.toDataURL();
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+      input.setAttribute("aria-label", "Replace " + name + " map");
+      label.append(thumb, name, input);
+      byId("maps").append(label);
+      input.onchange = async () => {
+        const [file] = input.files;
+        if (!file) return;
+        input.value = "";
+        const img = new Image();
+        target.pending = img;
+        img.src = URL.createObjectURL(file);
+        try {
+          await img.decode();
+          if (target.pending !== img) return;
+          if (Math.max(img.naturalWidth, img.naturalHeight) > limit) {
+            notice.textContent = "Choose an image up to " + limit + " pixels per side.";
+            return;
+          }
+          if (target.url) URL.revokeObjectURL(target.url);
+          Object.assign(target, { img, url: img.src, name: file.name });
+          notice.textContent = "";
+          if (target === current().textures[key]) {
+            redraw();
+            if (data.currentScene === "3D") refresh();
+          }
+        } catch {
+          notice.textContent = "Choose a valid image for " + name + ".";
+        } finally {
+          if (target.img !== img) URL.revokeObjectURL(img.src);
+        }
+      };
     }
-    shaderEditorDiv.appendChild(wrapper);
-  })
-  return shaderEditorDiv
+  }
+  let request = 0;
+  model.onchange = () => {
+    request++;
+    data.currentModel = model.value;
+    notice.textContent = "";
+    redraw();
+    refresh();
+  };
+  byId("obj").onchange = async (e) => {
+    const [file] = e.target.files;
+    if (!file) return;
+    e.target.value = "";
+    const id = ++request;
+    try {
+      const text = await file.text();
+      if (request !== id) return;
+      const mesh = parseObj(text);
+      data.model.local = { model: mesh, textures: current().textures };
+      model.querySelector("[value=local]")?.remove();
+      model.add(new Option(file.name, "local"));
+      data.currentModel = model.value = "local";
+      notice.textContent = "";
+      if (data.currentScene === "3D") {
+        renderer.controls.reset();
+        refresh();
+      }
+    } catch (error) {
+      notice.textContent = error.message;
+    }
+  };
+  redraw();
 }
 
-export default UIComponent;
+export default function UI(data, renderer, refresh) {
+  const shader = byId("shader"),
+    source = byId("source"),
+    status = byId("status");
+  const modes = [...document.querySelectorAll("[data-mode]")];
+  const editor = byId("editor");
+  const desktop = matchMedia("(min-width:900px)").matches;
+  editor.open = desktop;
+  editor.addEventListener("toggle", () => {
+    if (editor.open && !matchMedia("(min-width:900px)").matches)
+      editor.scrollIntoView({ block: "nearest" });
+  });
+  byId("material").open = desktop;
+  const paint = setupEditor();
+  const drafts = new Map(),
+    original = new Map();
+  const selected = () => data.shaders[data.currentScene][data.currentShader[data.currentScene]];
+  const storageKey = () =>
+    "3DViewer:" + data.currentScene + ":" + data.currentShader[data.currentScene];
+  let timer;
+  function compile() {
+    clearTimeout(timer);
+    const target = selected();
+    byId("errors").textContent = "";
+    try {
+      if (source.value !== target.fragment) renderer.updateShader(target, source.value);
+      status.textContent = "Compiled";
+    } catch (error) {
+      status.textContent = "Compile error";
+      byId("errors").textContent = error.message;
+    }
+  }
+  function show() {
+    clearTimeout(timer);
+    const mode = data.currentScene;
+    const is3D = mode === "3D";
+    document.body.classList.toggle("flat", !is3D);
+    modes.forEach((btn) => btn.setAttribute("aria-pressed", btn.dataset.mode === mode));
+    shader.replaceChildren(
+      ...Object.keys(data.shaders[mode]).map((name) => new Option(name, name))
+    );
+    shader.value = data.currentShader[mode];
+    byId("assets").hidden = byId("home").hidden = !is3D;
+    byId("material").hidden = !is3D || shader.value !== "PBR";
+    byId("hint").textContent = is3D
+      ? "Drag to orbit · " + (navigator.maxTouchPoints ? "Pinch" : "Scroll") + " to zoom"
+      : "Move to interact";
+    byId("notice").textContent = "";
+    const target = selected();
+    if (!original.has(target)) original.set(target, target.fragment);
+    if (!drafts.has(target)) {
+      try {
+        const draft = sessionStorage.getItem(storageKey());
+        if (draft !== null) drafts.set(target, draft);
+      } catch {
+        /* Private browsing may disable storage. */
+      }
+    }
+    source.value = drafts.get(target) ?? target.fragment;
+    source.scrollTop = source.scrollLeft = 0;
+    paint();
+    refresh();
+    compile();
+  }
+  source.oninput = () => {
+    drafts.set(selected(), source.value);
+    try {
+      sessionStorage.setItem(storageKey(), source.value);
+    } catch {
+      /* Keep the in-memory draft. */
+    }
+    paint();
+    clearTimeout(timer);
+    status.textContent = "Editing…";
+    timer = setTimeout(compile, 400);
+  };
+  source.onkeydown = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      compile();
+    }
+  };
+  byId("run").onclick = compile;
+  byId("reset").onclick = () => {
+    source.value = original.get(selected());
+    source.oninput();
+    compile();
+  };
+  shader.onchange = () => {
+    data.currentShader[data.currentScene] = shader.value;
+    show();
+  };
+  modes.forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        data.currentScene = btn.dataset.mode;
+        show();
+      })
+  );
+  byId("home").onclick = renderer.controls.reset;
+  const expand = byId("expand");
+  expand.onclick = () => {
+    const active = byId("preview").classList.toggle("expanded");
+    expand.setAttribute("aria-pressed", active);
+    expand.title = active ? "Exit expanded preview" : "Expand preview";
+    expand.setAttribute("aria-label", expand.title);
+    document.querySelector("aside").inert = document.querySelector("header").inert = active;
+  };
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && expand.getAttribute("aria-pressed") === "true") expand.click();
+  });
+  new ResizeObserver(() => {
+    renderer.resizeCanvas();
+    const canvas = renderer.domElement;
+    byId("resolution").textContent = canvas.width + " × " + canvas.height;
+  }).observe(renderer.domElement);
+  setupAssets(data, refresh, renderer);
+  show();
+}
