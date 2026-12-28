@@ -59,7 +59,10 @@ function setupAssets(data, refresh, renderer) {
   }
   const white = solid("white");
   const black = solid("black");
+  const gray = solid("#808080");
   Object.values(data.model).forEach((item) => {
+    if (!item.textures.metallic.img) item.textures.metallic = { img: black, name: "Non-metallic" };
+    if (!item.textures.roughness.img) item.textures.roughness = { img: gray, name: "50% roughness" };
     if (!item.textures.ao?.img) item.textures.ao = { img: white };
     // Always bind an explicit black texel so emission cannot alias texture unit zero.
     item.textures.emission = { img: black };

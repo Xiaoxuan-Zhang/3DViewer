@@ -28,11 +28,6 @@ import caseColor from "src/external/models/chemodan/textures/color.jpg";
 import caseMetal from "src/external/models/chemodan/textures/metallic.jpg";
 import caseRough from "src/external/models/chemodan/textures/roughness.jpg";
 import caseNormal from "src/external/models/chemodan/textures/normal.jpg";
-import cupModel from "src/external/models/coffee_cup/coffee_cup_obj.obj";
-import cupColor from "src/external/models/coffee_cup/textures/Base_color.png";
-import cupNormal from "src/external/models/coffee_cup/textures/normal.png";
-import cupRough from "src/external/models/coffee_cup/textures/roughness.png";
-import cupMetal from "src/external/models/coffee_cup/textures/metallic.png";
 import cube from "src/external/models/cube.obj";
 import wallColor from "src/external/textures/brickwall.jpg";
 import wallNormal from "src/external/textures/brickwall_normal.jpg";
@@ -140,34 +135,6 @@ const appData = {
           }
         },
       },
-      "cup": {
-        "modelType": "custom",
-        "path": cupModel,
-        "model": null,
-        "text": "",
-        "textures": {
-          "normal": {
-            path: cupNormal,
-            img: null,
-            desc: "Normal Map"
-          },
-          "color": {
-            path: cupColor,
-            img: null,
-            desc: "Color"
-          },
-          "metallic": {
-            path: cupMetal,
-            img: null,
-            desc: "Metallic"
-          },
-          "roughness": {
-            path: cupRough,
-            img: null,
-            desc: "Roughness"
-          }
-        }
-      },
       "cube": {
         "modelType": "custom",
         "path": cube, 
@@ -185,12 +152,12 @@ const appData = {
             desc: "Color"
           },
           "metallic": {
-            path: cupMetal,
+            path: null,
             img: null,
             desc: "Metallic"
           },
           "roughness": {
-            path: cupRough,
+            path: null,
             img: null,
             desc: "Roughness"
           },
