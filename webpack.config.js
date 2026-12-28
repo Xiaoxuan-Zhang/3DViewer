@@ -5,7 +5,7 @@ const path = require("path");
 module.exports = {
   plugins: [
     new HtmlWebpackPlugin({
-      title: "3DViewer",
+      title: "RenderPlayground",
       template: './src/index.html'
     }),
     new CleanWebpackPlugin()
